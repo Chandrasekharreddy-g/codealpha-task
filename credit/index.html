@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Credit Scoring Preview</title>
+  <style>
+    body {
+      font-family: Segoe UI, Arial, sans-serif;
+      margin: 0;
+      padding: 24px;
+      background: #0f1226;
+      color: #f6f8ff;
+    }
+
+    .wrap {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: #171b34;
+      border: 1px solid #2a315a;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: #b8bfde;
+      margin-bottom: 4px;
+    }
+
+    input,
+    select {
+      width: 100%;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid #394173;
+      background: #101734;
+      color: #fff;
+    }
+
+    button {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 8px;
+      background: #5d70ff;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    #result {
+      margin-top: 10px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h2>Credit Scoring Prediction</h2>
+      <p>Give user input and get predicted result from trained model.</p>
+    </div>
+
+    <div class="card">
+      <div class="grid">
+        <div><label>Age</label><input id="age" type="number" value="35" /></div>
+        <div><label>Loan Amount</label><input id="credit_amount" type="number" value="3000" /></div>
+        <div><label>Duration</label><input id="duration" type="number" value="24" /></div>
+        <div><label>Installment Commitment</label><input id="installment_commitment" type="number" value="2" /></div>
+        <div><label>Existing Credits</label><input id="existing_credits" type="number" value="1" /></div>
+        <div><label>Employment</label><select id="employment"></select></div>
+        <div><label>Credit History</label><select id="credit_history"></select></div>
+        <div><label>Housing</label><select id="housing"></select></div>
+        <div><label>Savings Status</label><select id="savings_status"></select></div>
+      </div>
+      <button id="predictBtn">Predict</button>
+      <div id="result">Ready.</div>
+    </div>
+  </div>
+
+  <script>
+    const API = window.location.protocol === "file:" ? "http://127.0.0.1:5001" : window.location.origin;
+    const defaults = {
+      employment: ["1<=X<4", "4<=X<7", "<1", ">=7", "unemployed"],
+      credit_history: ["existing paid", "all paid"],
+      housing: ["own", "rent", "for free"],
+      savings_status: ["<100", "100<=X<500", "500<=X<1000", ">=1000", "no known savings"]
+    };
+
+    function fill(id, vals) {
+      document.getElementById(id).innerHTML = vals.map(v => `<option value="${v}">${v}</option>`).join("");
+    }
+
+    async function init() {
+      fill("employment", defaults.employment);
+      fill("credit_history", defaults.credit_history);
+      fill("housing", defaults.housing);
+      fill("savings_status", defaults.savings_status);
+      try {
+        const r = await fetch(`${API}/meta`);
+        if (!r.ok) return;
+        const m = await r.json();
+        fill("employment", m.options.employment || defaults.employment);
+        fill("credit_history", m.options.credit_history || defaults.credit_history);
+        fill("housing", m.options.housing || defaults.housing);
+        fill("savings_status", m.options.savings_status || defaults.savings_status);
+      } catch (_) { }
+    }
+
+    async function predict() {
+      const payload = {
+        age: Number(document.getElementById("age").value),
+        credit_amount: Number(document.getElementById("credit_amount").value),
+        duration: Number(document.getElementById("duration").value),
+        installment_commitment: Number(document.getElementById("installment_commitment").value),
+        existing_credits: Number(document.getElementById("existing_credits").value),
+        employment: document.getElementById("employment").value,
+        credit_history: document.getElementById("credit_history").value,
+        housing: document.getElementById("housing").value,
+        savings_status: document.getElementById("savings_status").value
+      };
+      const out = document.getElementById("result");
+      try {
+        const r = await fetch(`${API}/predict`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!r.ok) throw new Error(`Request failed (${r.status})`);
+        const p = await r.json();
+        out.innerHTML = `<b>Prediction:</b> ${p.label}<br><b>Good:</b> ${Number(p.probability_good).toFixed(4)}<br><b>Risky:</b> ${Number(p.probability_risky).toFixed(4)}`;
+      } catch (e) {
+        out.textContent = `${e.message}. Start backend: python app.py, then open http://127.0.0.1:5001/preview.html`;
+      }
+    }
+
+    document.getElementById("predictBtn").addEventListener("click", predict);
+    init();
+  </script>
+</body>
+
+</html>
